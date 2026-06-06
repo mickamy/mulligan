@@ -22,6 +22,9 @@ linters:
         rules:
           json: snake
           yaml: snake
+    wrapcheck:
+      ignore-package-globs:
+        - github.com/mickamy/mulligan/* # internal packages already return contextual errors
     usetesting:
       context-background: true
       context-todo: true
