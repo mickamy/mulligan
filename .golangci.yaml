@@ -22,6 +22,9 @@ linters:
         rules:
           json: snake
           yaml: snake
+    wrapcheck:
+      ignore-package-globs:
+        - github.com/mickamy/mulligan/* # internal packages already return contextual errors
     usetesting:
       context-background: true
       context-todo: true
@@ -65,6 +68,7 @@ linters:
       - path: _test\.go
         linters:
           - gocyclo    # Each table case adds branches, so cyclomatic complexity climbs naturally and isn't a quality signal there.
+          - gosec      # Test fixtures use relaxed permissions and variable paths by design; there is no untrusted input.
           - maintidx   # Same: table-driven tests grow long by design and the maintainability index is not a useful signal there.
           - unparam    # Test helpers often take parameters with a single value today; keeping the signature is clearer than inlining.
 
