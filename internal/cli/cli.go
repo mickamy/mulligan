@@ -1,11 +1,20 @@
 package cli
 
 import (
+	"context"
+	"flag"
 	"fmt"
 	"io"
+	"os"
+	"time"
 
 	"github.com/mickamy/mulligan/internal/exit"
+	"github.com/mickamy/mulligan/internal/hook"
+	"github.com/mickamy/mulligan/internal/snap"
 )
+
+// snapTimeout caps how long a preexec snapshot may stall the shell.
+const snapTimeout = 10 * time.Second
 
 type command struct {
 	name    string
@@ -18,7 +27,7 @@ var commands = []command{
 	{
 		name:    "snap",
 		summary: "Snapshot paths before a destructive command (used by the shell hook)",
-		run:     notImplemented,
+		run:     runSnap,
 		usage:   printSnapUsage,
 	},
 	{
@@ -42,7 +51,7 @@ var commands = []command{
 	{
 		name:    "hook",
 		summary: "Print the shell hook snippet",
-		run:     notImplemented,
+		run:     runHook,
 		usage:   printHookUsage,
 	},
 	{
@@ -91,6 +100,59 @@ func Run(args []string, stdout, stderr io.Writer) int {
 // generation, confirm, and restore.
 func runUndo(args []string, stdout, stderr io.Writer) int {
 	return notImplemented(args, stdout, stderr)
+}
+
+func runSnap(args []string, _, stderr io.Writer) int {
+	fs := flag.NewFlagSet("snap", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	cmdline := fs.String("cmd", "", "the command line about to run")
+
+	if err := fs.Parse(args); err != nil {
+		return exit.Usage
+	}
+
+	if *cmdline == "" {
+		fmt.Fprintln(stderr, "mulligan snap: --cmd is required")
+
+		return exit.Usage
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(stderr, "mulligan snap: %v\n", err)
+
+		return exit.Error
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), snapTimeout)
+	defer cancel()
+
+	r, err := snap.Snap(ctx, *cmdline, cwd, snap.Options{})
+	if err != nil {
+		fmt.Fprintf(stderr, "mulligan snap: %v\n", err)
+
+		return exit.Error
+	}
+
+	// Success is silent: the hook runs this before every destructive
+	// command and must not pollute the prompt.
+	for _, p := range r.Failed {
+		fmt.Fprintf(stderr, "mulligan snap: failed to snapshot %s\n", p)
+	}
+
+	return exit.OK
+}
+
+func runHook(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 || args[0] != "zsh" {
+		printHookUsage(stderr)
+
+		return exit.Usage
+	}
+
+	fmt.Fprint(stdout, hook.Zsh())
+
+	return exit.OK
 }
 
 func PrintUsage(w io.Writer) {
