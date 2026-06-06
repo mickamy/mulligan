@@ -74,6 +74,34 @@ func TestProject_Naming(t *testing.T) {
 	}
 }
 
+func TestProject_NamingFilesystemRoot(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	s := store.New(root)
+
+	p, err := s.Project("/")
+	if err != nil {
+		t.Fatalf("Project() error = %v", err)
+	}
+
+	gen, err := p.Begin()
+	if err != nil {
+		t.Fatalf("Begin() error = %v", err)
+	}
+
+	rel, err := filepath.Rel(root, gen.DataDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The project dir must live under the store root with a sane name,
+	// not one derived from "/".
+	if !strings.HasPrefix(rel, "root-") {
+		t.Errorf("project dir = %q, want prefix %q", rel, "root-")
+	}
+}
+
 func TestProject_BeginCommitGenerations(t *testing.T) {
 	t.Parallel()
 

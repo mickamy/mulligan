@@ -72,8 +72,14 @@ func (s Store) Project(projectRoot string) (Project, error) {
 		return Project{}, fmt.Errorf("resolve project root: %w", err)
 	}
 
+	base := filepath.Base(abs)
+	if base == string(filepath.Separator) {
+		// The filesystem root has no meaningful base name.
+		base = "root"
+	}
+
 	sum := sha256.Sum256([]byte(abs))
-	name := filepath.Base(abs) + "-" + hex.EncodeToString(sum[:4])
+	name := base + "-" + hex.EncodeToString(sum[:4])
 
 	return Project{dir: filepath.Join(s.root, name), root: abs}, nil
 }
